@@ -7,6 +7,12 @@
 
 # Clases
 :Servicio a owl:Class .
+:Transporte a owl:Class ;
+    rdfs:subClassOf :Servicio .
+:Traslado a owl:Class ;
+    rdfs:subClassOf :Servicio .
+:Avion a owl:Class ;
+    rdfs:subClassOf :Transporte .
 :PatrimonioHistorico a owl:Class .
 :Vehiculo a owl:Class .
 :Guia a owl:Class .
@@ -15,36 +21,50 @@
 :PuntoHistorico a owl:Class .
 :Tramo a owl:Class .
 :Hotel a owl:Class .
+:Tren a owl:Class .
+:Bus a owl:Class .
+:Restaurante a owl:Class .
+:Almuerzo a owl:Class .
 
 # Jerarquía
-:Vehiculo rdfs:subClassOf :Servicio .
+:Vehiculo rdfs:subClassOf :Transporte .
+:Tren rdfs:subClassOf :Transporte .
+:Bus rdfs:subClassOf :Vehiculo .
 :Guia rdfs:subClassOf :Servicio .
 :PatrimonioHistorico rdfs:subClassOf :Servicio .
 :Museo rdfs:subClassOf :PatrimonioHistorico .
 :Iglesia rdfs:subClassOf :PatrimonioHistorico .
 :PuntoHistorico rdfs:subClassOf :PatrimonioHistorico .
 :Hotel rdfs:subClassOf :Servicio .
+:Restaurante rdfs:subClassOf :Servicio .
+:Almuerzo rdfs:subClassOf :Servicio .
 
 # Propiedades
 :incluyeServicio a owl:ObjectProperty ;
     rdfs:domain :Tramo ;
     rdfs:range :Servicio .
 
-# Restricciones del Tramo
-:Tramo rdfs:subClassOf [
-    a owl:Restriction ;
-    owl:onProperty :incluyeServicio ;
-    owl:someValuesFrom :Vehiculo
-] .
-
-:Tramo rdfs:subClassOf [
-    a owl:Restriction ;
-    owl:onProperty :incluyeServicio ;
-    owl:someValuesFrom :Guia
-] .
-
-:Tramo rdfs:subClassOf [
-    a owl:Restriction ;
-    owl:onProperty :incluyeServicio ;
-    owl:someValuesFrom :PatrimonioHistorico
-] .
+:dependeDe a owl:ObjectProperty .
+:usaTransporte a owl:ObjectProperty ;
+    rdfs:domain :Traslado ;
+    rdfs:range :Transporte .
+:ubicadoEn a owl:DatatypeProperty .
+:categoria a owl:DatatypeProperty .
+:precio a owl:DatatypeProperty .
+:duracionMin a owl:DatatypeProperty .
+:zona a owl:DatatypeProperty .
+:estrellas a owl:DatatypeProperty .
+:tramo a owl:DatatypeProperty .
+:sentido a owl:DatatypeProperty .
+:origen a owl:DatatypeProperty .
+:destinoTramo a owl:DatatypeProperty .
+:tipo a owl:DatatypeProperty .
+:rol a owl:DatatypeProperty .
+:entradaId a owl:DatatypeProperty .
+:alojamientoZona a owl:DatatypeProperty .
+:destinoBase a owl:DatatypeProperty .
+:atraccionId a owl:DatatypeProperty .
+:tipoVehiculo a owl:DatatypeProperty .
+:nivelServicio a owl:DatatypeProperty .
+:capacidadMaxima a owl:DatatypeProperty .
+:comidasIncluidas a owl:DatatypeProperty .

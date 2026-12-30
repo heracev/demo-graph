@@ -8,7 +8,11 @@ public class Servicio {
     public String ciudad;
     public double precio;
     public int duracionMin;
+    public Integer capacidadMaxima;
     public String categoria;
+    public String apertura;
+    public String cierre;
     public Map<String, String> atributosExtra;
     public String descripcion;
+    public Integer nochesAlojamiento;
 }

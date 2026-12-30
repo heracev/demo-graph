@@ -8,91 +8,51 @@ import org.apache.jena.ontology.OntModel;
 import org.apache.jena.ontology.OntModelSpec;
 import org.apache.jena.query.*;
 import org.apache.jena.rdf.model.*;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
+import org.springframework.core.io.ClassPathResource;
 
 @Service
 public class RdfService {
 
-    private static final String NS = "http://example.com/service#";
+    private static final String NS = "http://example.org/tour#";
     private final OntModel model;
 
 
-    public RdfService(JsonServicioRepository repo) {
+    public RdfService(JsonServicioRepository repo) throws IOException {
         OntModelSpec spec = new OntModelSpec(OntModelSpec.OWL_MEM);
         spec.setReasoner(new org.apache.jena.reasoner.rulesys.OWLMicroReasonerFactory().create(null));
         this.model = ModelFactory.createOntologyModel(spec);
+        try (var ontology = new ClassPathResource("ontology/tour.ttl").getInputStream()) {
+            RDFDataMgr.read(model, ontology, Lang.TURTLE);
+        }
         cargarOntologia(repo.findAll());
     }
 
     private void cargarOntologia(List<ServicioMaestro> servicios) {
-        Resource Service = model.createResource(NS + "Service");
-        Resource Patrimonio = model.createResource(NS + "PatrimonioHistorico");
-        Resource Vehiculo = model.createResource(NS + "Vehiculo");
-        Resource Guia = model.createResource(NS + "Guia");
-        Resource Museo = model.createResource(NS + "Museo");
-        Resource Iglesia = model.createResource(NS + "Iglesia");
-        Resource Punto = model.createResource(NS + "PuntoHistorico");
-        Resource Hotel = model.createResource(NS + "Hotel");
-        Resource Tren = model.createResource(NS + "TREN");
-        Resource Bus = model.createResource(NS + "BUS");
-        Resource Traslado = model.createResource(NS + "TRASLADO");
-
-        Vehiculo.addProperty(RDFS.subClassOf, Service);
-        Guia.addProperty(RDFS.subClassOf, Service);
-        Hotel.addProperty(RDFS.subClassOf, Service);
-        Tren.addProperty(RDFS.subClassOf, Service);
-        Bus.addProperty(RDFS.subClassOf, Service);
-        Traslado.addProperty(RDFS.subClassOf, Service);
-        Patrimonio.addProperty(RDFS.subClassOf, Service);
-        Museo.addProperty(RDFS.subClassOf, Patrimonio);
-        Iglesia.addProperty(RDFS.subClassOf, Patrimonio);
-        Punto.addProperty(RDFS.subClassOf, Patrimonio);
-
-        Property ubicadoEn = model.createProperty(NS + "ubicadoEn");
-        Property categoria = model.createProperty(NS + "categoria");
-        Property precio = model.createProperty(NS + "precio");
-        Property duracion = model.createProperty(NS + "duracionMin");
-        Property zona = model.createProperty(NS + "zona");
-        Property estrella = model.createProperty(NS + "estrellas");
-        Property tramo = model.createProperty(NS + "tramo");
-        Property sentido = model.createProperty(NS + "sentido");
-        Property origen = model.createProperty(NS + "origen");
-        Property destinoTramo = model.createProperty(NS + "destinoTramo");
-
         for (ServicioMaestro m : servicios) {
             Resource s = model.createResource(NS + m.id());
-            s.addProperty(RDF.type, model.createResource(NS + m.categoria().name()));
+            s.addProperty(RDF.type, model.createResource(m.categoria().iri()));
             s.addProperty(RDFS.label, m.nombre());
-            s.addProperty(ubicadoEn, m.destino());
-            s.addProperty(categoria, m.categoria().name());
+            s.addProperty(model.createProperty(NS + "ubicadoEn"), m.destino());
+            s.addProperty(model.createProperty(NS + "categoria"), m.categoria().name());
             double p = (m.precio() != null) ? m.precio().doubleValue() : 0.0;
-            s.addProperty(precio, model.createTypedLiteral(p));
-            s.addProperty(duracion, model.createTypedLiteral(
+            s.addProperty(model.createProperty(NS + "precio"), model.createTypedLiteral(p));
+            s.addProperty(model.createProperty(NS + "duracionMin"), model.createTypedLiteral(
                     m.duracionVisita() != null ? (int) m.duracionVisita().toMinutes() : 0));
+            if (m.capacidadMaxima() != null) {
+                s.addLiteral(model.createProperty(NS + "capacidadMaxima"), m.capacidadMaxima());
+            }
             if (m.atributosExtra() != null) {
-                m.atributosExtra().forEach((k, v) -> {
-                    switch (k) {
-                        case "zona" -> s.addProperty(model.createProperty(NS + "zona"), v);
-                        case "estrellas" -> s.addProperty(model.createProperty(NS + "estrellas"), v);
-                        case "tramo" -> s.addProperty(model.createProperty(NS + "tramo"), v);
-                        case "sentido" -> s.addProperty(model.createProperty(NS + "sentido"), v);
-                        case "origen" -> s.addProperty(model.createProperty(NS + "origen"), v);
-                        case "destinoTramo" -> s.addProperty(model.createProperty(NS + "destinoTramo"), v);
-                        case "tipo" -> s.addProperty(model.createProperty(NS + "tipo"), v);
-                        case "rol" -> s.addProperty(model.createProperty(NS + "rol"), v);
-                        case "entradaId" -> s.addProperty(model.createProperty(NS + "entradaId"), v);
-                        case "alojamientoZona" -> s.addProperty(model.createProperty(NS + "alojamientoZona"), v);
-                        case "destinoBase" -> s.addProperty(model.createProperty(NS + "destinoBase"), v);
-                        case "atraccionId" -> s.addProperty(model.createProperty(NS + "atraccionId"), v);
-                    }
-                });
+                m.atributosExtra().forEach((key, value) ->
+                        s.addProperty(model.createProperty(NS + key), value));
             }
         }
     }
@@ -100,9 +60,9 @@ public class RdfService {
     public List<Servicio> consultarCandidatos(Parametros p) {
         if (p.destinos == null || p.destinos.isEmpty()) return List.of();
         String sparql = """
-        PREFIX svc: <http://example.com/service#>
+        PREFIX svc: <http://example.org/tour#>
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        SELECT ?s ?nombre ?ciudad ?precio ?duracion ?categoria ?zona ?tramo ?sentido ?estrellas ?origen ?destinoTramo ?tipo ?rol ?entradaId ?alojamientoZona ?destinoBase ?atraccionId
+        SELECT ?s ?nombre ?ciudad ?precio ?duracion ?categoria ?zona ?tramo ?sentido ?estrellas ?origen ?destinoTramo ?tipo ?rol ?entradaId ?alojamientoZona ?destinoBase ?atraccionId ?capacidadMaxima ?nivelServicio ?tipoServicio ?tipoVehiculo
         WHERE {
           ?s rdfs:label ?nombre ;
              svc:ubicadoEn ?ciudad ;
@@ -121,6 +81,10 @@ public class RdfService {
           OPTIONAL { ?s svc:alojamientoZona ?alojamientoZona }
           OPTIONAL { ?s svc:destinoBase ?destinoBase }
           OPTIONAL { ?s svc:atraccionId ?atraccionId }
+          OPTIONAL { ?s svc:capacidadMaxima ?capacidadMaxima }
+          OPTIONAL { ?s svc:nivelServicio ?nivelServicio }
+          OPTIONAL { ?s svc:tipoServicio ?tipoServicio }
+          OPTIONAL { ?s svc:tipoVehiculo ?tipoVehiculo }
           FILTER(?precio <= %f)
         }
         """.formatted(
@@ -141,6 +105,9 @@ public class RdfService {
                         .noneMatch(d -> d.trim().equalsIgnoreCase(s.ciudad.trim()))) continue;
                 s.precio = sol.getLiteral("precio").getDouble();
                 s.duracionMin = sol.getLiteral("duracion").getInt();
+                if (sol.contains("capacidadMaxima")) {
+                    s.capacidadMaxima = sol.getLiteral("capacidadMaxima").getInt();
+                }
                 s.categoria = sol.getLiteral("categoria").getString();
                 s.atributosExtra = new java.util.HashMap<>();
                 if (sol.contains("zona")) s.atributosExtra.put("zona", sol.getLiteral("zona").getString());
@@ -155,6 +122,9 @@ public class RdfService {
                 if (sol.contains("alojamientoZona")) s.atributosExtra.put("alojamientoZona", sol.getLiteral("alojamientoZona").getString());
                 if (sol.contains("destinoBase")) s.atributosExtra.put("destinoBase", sol.getLiteral("destinoBase").getString());
                 if (sol.contains("atraccionId")) s.atributosExtra.put("atraccionId", sol.getLiteral("atraccionId").getString());
+                if (sol.contains("nivelServicio")) s.atributosExtra.put("nivelServicio", sol.getLiteral("nivelServicio").getString());
+                if (sol.contains("tipoServicio")) s.atributosExtra.put("tipoServicio", sol.getLiteral("tipoServicio").getString());
+                if (sol.contains("tipoVehiculo")) s.atributosExtra.put("tipoVehiculo", sol.getLiteral("tipoVehiculo").getString());
                 resultados.add(s);
             }
         }

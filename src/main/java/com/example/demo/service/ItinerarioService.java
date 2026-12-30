@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -104,15 +105,21 @@ public class ItinerarioService {
                 ? pedido.duracionDias * 1000
                 : 1000;
         p.zonas = pedido.zonas != null ? pedido.zonas : new ArrayList<>();
+        p.nochesPorZona = mapearNochesPorZona(pedido.nochesPorLugar, todosMaestro);
+        p.calidadServicio = normalizarCalidadServicio(pedido.calidadServicio);
         p.hotelEstrellas = pedido.hotelEstrellas;
+        p.cantidadPasajeros = pedido.adultos == null
+                ? 1
+                : Math.max(0, pedido.adultos);
         p.idioma = pedido.idiomaGuia;
         p.preferencias = pedido.lugaresDeseados != null
                 ? pedido.lugaresDeseados.stream().map(String::toLowerCase).toList()
                 : new ArrayList<>();
 
 
-        log.info("Parámetros: destinos={}, zonas={}, estrellas={}, idioma={}, presupuesto={}",
-                p.destinos, p.zonas, p.hotelEstrellas, p.idioma, p.presupuestoMax);
+        log.info("Parámetros: destinos={}, noches={}, calidad={}, estrellasHotel={}, idioma={}, presupuesto={}",
+                p.destinos, p.nochesPorZona, p.calidadServicio, p.hotelEstrellas,
+                p.idioma, p.presupuestoMax);
 
         List<Servicio> candidatos = new ArrayList<>(rdfService.consultarCandidatos(p));
 
@@ -123,6 +130,8 @@ public class ItinerarioService {
             ServicioMaestro m = maestroPorId.get(s.id);
             if (m != null) {
                 s.descripcion = m.descripcion();
+                s.apertura = m.apertura() == null ? null : m.apertura().toString();
+                s.cierre = m.cierre() == null ? null : m.cierre().toString();
                 if (m.atributosExtra() != null) {
                     if (s.atributosExtra == null) s.atributosExtra = new HashMap<>();
                     for (var entry : m.atributosExtra().entrySet()) {
@@ -152,7 +161,14 @@ public class ItinerarioService {
                     .toList();
             if (serviciosRuta.isEmpty()) continue;
 
-            double costo = serviciosRuta.stream().mapToDouble(s -> s.precio).sum();
+            for (Servicio servicio : serviciosRuta) {
+                if ("HOTEL".equalsIgnoreCase(servicio.categoria)) {
+                    servicio.nochesAlojamiento = nochesParaHotel(servicio, p);
+                }
+            }
+            double costo = serviciosRuta.stream()
+                    .mapToDouble(s -> s.precio * multiplicadorNoches(s))
+                    .sum();
             int duracion = serviciosRuta.stream().mapToInt(s -> s.duracionMin).sum();
 
             rutasEnriquecidas.add(new ItinerarioResponse.Ruta(
@@ -170,10 +186,89 @@ public class ItinerarioService {
                         + " min y excede el máximo de " + p.duracionMaxMin + " min");
             }
         }
-        if (rutasEnriquecidas.size() < 2) advertencias.add("No se pudieron generar 2 itinerarios completos");
-        if (candidatos.isEmpty()) advertencias.add("No hay servicios que cumplan los filtros");
+        if (rutasEnriquecidas.isEmpty()) {
+            advertencias.addAll(graphService.diagnosticarPropuestas(candidatos, p));
+        } else if (rutasEnriquecidas.size() < 2) {
+            advertencias.add("Solo se pudo generar " + rutasEnriquecidas.size()
+                    + " propuesta(s); no hay suficientes alternativas completas.");
+        }
+        int nochesSolicitadas = pedido.nochesPorLugar == null ? 0
+                : pedido.nochesPorLugar.values().stream()
+                .filter(Objects::nonNull).filter(n -> n > 0)
+                .mapToInt(Integer::intValue).sum();
+        if (pedido.duracionDias != null && nochesSolicitadas > 0
+                && pedido.duracionDias < nochesSolicitadas) {
+            advertencias.add("El pedido indica " + nochesSolicitadas + " noches, pero "
+                    + "duracionDias es " + pedido.duracionDias + ".");
+        }
 
         return new ItinerarioResponse(rutasEnriquecidas, advertencias);
+    }
+
+    private Map<String, Integer> mapearNochesPorZona(Map<String, Integer> nochesPorLugar,
+                                                      List<ServicioMaestro> servicios) {
+        Map<String, Integer> resultado = new HashMap<>();
+        if (nochesPorLugar == null) return resultado;
+
+        for (Map.Entry<String, Integer> entry : nochesPorLugar.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() <= 0) continue;
+            String lugar = entry.getKey().trim();
+            String zonaHotel = servicios.stream()
+                    .filter(s -> s.nombre() != null && s.nombre().equalsIgnoreCase(lugar))
+                    .filter(s -> s.atributosExtra() != null
+                            && "ATRACCION".equalsIgnoreCase(
+                                    s.atributosExtra().getOrDefault("rol", "")))
+                    .map(s -> s.atributosExtra().get("alojamientoZona"))
+                    .filter(Objects::nonNull)
+                    .filter(z -> !z.isBlank())
+                    .findFirst()
+                    .orElse(lugar);
+            resultado.merge(zonaHotel, entry.getValue(), Integer::sum);
+        }
+        return resultado;
+    }
+
+    private String normalizarCalidadServicio(String calidad) {
+        if (calidad == null || calidad.isBlank()) return null;
+        String normalizada = java.text.Normalizer.normalize(
+                        calidad.trim().toUpperCase(Locale.ROOT),
+                        java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .replaceAll("\\s+", " ");
+        return switch (normalizada) {
+            case "PREMIUM", "5 ESTRELLA", "5 ESTRELLAS", "CINCO ESTRELLAS",
+                    "5 TENEDORES", "CINCO TENEDORES", "LUJO" -> "PREMIUM";
+            case "ESTANDAR", "4 ESTRELLA", "4 ESTRELLAS", "CUATRO ESTRELLAS" ->
+                    "ESTANDAR";
+            case "ECONOMICO", "3 ESTRELLA", "3 ESTRELLAS", "TRES ESTRELLAS" ->
+                    "ECONOMICO";
+            default -> calidad.trim();
+        };
+    }
+
+    private int nochesParaHotel(Servicio servicio, Parametros p) {
+        String zona = servicio.atributosExtra == null
+                ? null : servicio.atributosExtra.get("zona");
+        int nochesZona = nochesEn(p.nochesPorZona, zona);
+        return nochesZona > 0 ? nochesZona : nochesEn(p.nochesPorZona, servicio.ciudad);
+    }
+
+    private int nochesEn(Map<String, Integer> nochesPorZona, String lugar) {
+        if (nochesPorZona == null || lugar == null) return 0;
+        return nochesPorZona.entrySet().stream()
+                .filter(entry -> entry.getKey() != null
+                        && entry.getKey().equalsIgnoreCase(lugar.trim()))
+                .map(Map.Entry::getValue)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .sum();
+    }
+
+    private double multiplicadorNoches(Servicio servicio) {
+        return "HOTEL".equalsIgnoreCase(servicio.categoria)
+                ? Math.max(1, servicio.nochesAlojamiento == null
+                        ? 1 : servicio.nochesAlojamiento)
+                : 1;
     }
 
     private void unificarAtractivosConEntradas(List<Servicio> candidatos,

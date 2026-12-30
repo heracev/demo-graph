@@ -1,0 +1,35 @@
+{
+  "PREMIUM": {
+    "HOTEL": {
+      "estrellas": "5"
+    },
+    "RESTAURANTE": {
+      "tenedores": "5"
+    },
+    "VEHICULO": {
+      "nivelServicio": "PREMIUM"
+    }
+  },
+  "ESTANDAR": {
+    "HOTEL": {
+      "estrellas": "4"
+    },
+    "RESTAURANTE": {
+      "tenedores": "3"
+    },
+    "VEHICULO": {
+      "nivelServicio": "ESTANDAR"
+    }
+  },
+  "ECONOMICO": {
+    "HOTEL": {
+      "estrellas": "3"
+    },
+    "RESTAURANTE": {
+      "tenedores": "2"
+    },
+    "VEHICULO": {
+      "nivelServicio": "ECONOMICO"
+    }
+  }
+}

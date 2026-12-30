@@ -186,9 +186,15 @@
                             ${s.categoria === 'GUIA' && s.atributosExtra && s.atributosExtra.idiomas
                             ? `<span class="badge" style="margin-left:4px;">Idiomas: ${s.atributosExtra.idiomas}</span>`
                             : ''}
+                            ${s.nochesAlojamiento > 0
+                            ? `<span class="badge" style="margin-left:4px;">${s.nochesAlojamiento} noche(s)</span>`
+                            : ''}
+                            ${s.categoria === 'HOTEL'
+                            ? `<span class="badge" style="margin-left:4px;">Check-in ${s.apertura || '12:00'} · Check-out ${s.cierre || '10:00'}</span>`
+                            : ''}
                         </div>
                         <div class="servicio-costos">
-                            <div class="precio">S/ ${s.precio.toFixed(2)}</div>
+                            <div class="precio">S/ ${s.precio.toFixed(2)}${s.nochesAlojamiento > 0 ? ' / noche' : ''}</div>
                             <div>${formatearDuracion(s.duracionMin)}</div>
                         </div>
                     </li>
@@ -214,7 +220,15 @@
         if (data.advertencias && data.advertencias.length > 0) {
             const adv = document.createElement('div');
             adv.className = 'advertencias';
-            adv.innerHTML = `<strong>Observaciones:</strong><ul>${data.advertencias.map(a => `<li>${a}</li>`).join('')}</ul>`;
+            const titulo = document.createElement('strong');
+            titulo.textContent = 'Observaciones:';
+            const lista = document.createElement('ul');
+            data.advertencias.forEach(mensaje => {
+                const item = document.createElement('li');
+                item.textContent = mensaje;
+                lista.appendChild(item);
+            });
+            adv.append(titulo, lista);
             cont.appendChild(adv);
         }
     }

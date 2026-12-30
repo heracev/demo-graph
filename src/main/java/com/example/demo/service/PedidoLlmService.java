@@ -29,15 +29,26 @@ public class PedidoLlmService {
               "moneda": null,
               "intereses": [],
               "lugaresDeseados": [],
-              "alojamiento": null,
+              "nochesPorLugar": {},
+              "calidadServicio": null,
+              "hotelEstrellas": null,
               "restricciones": [],
               "prioridad": null,
-              "hotelEstrellas": null,
               "zonas": [],
               "idiomaGuia": null
             }
             Reglas:
-            - "5 estrellas" → hotelEstrellas=5; "4 estrellas" → 4.
+            - Si no se indica cantidad de adultos, usa 1; nunca devuelvas null en "adultos".
+            - Extrae noches por lugar en "nochesPorLugar", por ejemplo:
+              {"Lima":2,"Arequipa":4,"Cusco":5,"Machu Picchu":1}.
+            - Conserva el nombre del lugar tal como lo expresa el cliente; no sumes las noches
+              de un atractivo a las de la ciudad base.
+            - No infieras "duracionDias" a partir de "nochesPorLugar"; son datos distintos.
+            - Extrae la categoría hotelera pedida en "hotelEstrellas" (por ejemplo, "5 estrellas" → 5).
+            - "5 estrellas" también implica calidadServicio="PREMIUM"; "5 tenedores" o
+              "servicios premium" → calidadServicio="PREMIUM".
+            - "calidadServicio" debe ser exactamente PREMIUM, ESTANDAR, ECONOMICO o null;
+              no devuelvas frases como "5 estrellas" en ese campo.
             - "francés" → idiomaGuia="fr"; "inglés" → "en"; "alemán" → "de"; "español" → "es".
             - Las ciudades y destinos base van en "destinos".
             - Los atractivos turísticos solicitados van también en "lugaresDeseados".
