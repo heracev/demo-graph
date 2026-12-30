@@ -1,0 +1,50 @@
+@prefix : <http://example.org/tour#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://example.org/tour> a owl:Ontology .
+
+# Clases
+:Servicio a owl:Class .
+:PatrimonioHistorico a owl:Class .
+:Vehiculo a owl:Class .
+:Guia a owl:Class .
+:Museo a owl:Class .
+:Iglesia a owl:Class .
+:PuntoHistorico a owl:Class .
+:Tramo a owl:Class .
+:Hotel a owl:Class .
+
+# Jerarquía
+:Vehiculo rdfs:subClassOf :Servicio .
+:Guia rdfs:subClassOf :Servicio .
+:PatrimonioHistorico rdfs:subClassOf :Servicio .
+:Museo rdfs:subClassOf :PatrimonioHistorico .
+:Iglesia rdfs:subClassOf :PatrimonioHistorico .
+:PuntoHistorico rdfs:subClassOf :PatrimonioHistorico .
+:Hotel rdfs:subClassOf :Servicio .
+
+# Propiedades
+:incluyeServicio a owl:ObjectProperty ;
+    rdfs:domain :Tramo ;
+    rdfs:range :Servicio .
+
+# Restricciones del Tramo
+:Tramo rdfs:subClassOf [
+    a owl:Restriction ;
+    owl:onProperty :incluyeServicio ;
+    owl:someValuesFrom :Vehiculo
+] .
+
+:Tramo rdfs:subClassOf [
+    a owl:Restriction ;
+    owl:onProperty :incluyeServicio ;
+    owl:someValuesFrom :Guia
+] .
+
+:Tramo rdfs:subClassOf [
+    a owl:Restriction ;
+    owl:onProperty :incluyeServicio ;
+    owl:someValuesFrom :PatrimonioHistorico
+] .
